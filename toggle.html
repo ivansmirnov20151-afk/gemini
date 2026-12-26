@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Тумблер и ползунок</title>
+<link rel="icon" href="data:,">
+
+<!--
+  ТУМБЛЕР И ПОЛЗУНОК, как на айфоне и как на андроиде. Без библиотек.
+
+  Тумблер            <button class="switch track"> и внутри шарик, пример ниже
+  Ползунок           <div class="slider" data-value="55"> и внутри дорожка, пример там же
+  Как на андроиде    допишите к классу слово google
+  Сначала выключен   допишите data-off
+  Узнать, нажали ли  el.onchange = () => el.ariaChecked
+  Узнать громкость   el.oninput = () => el.ariaValueNow
+-->
+
+<script id="numbers">
+/* ВСЕ ЧИСЛА. Поменяли, сохранили файл, обновили страницу.
+   Самое заметное soft: 1 встаёт сразу, 0.8 как у Apple, 0.2 качается, как желе */
+const NUMBERS = {
+  //        айфон андроид
+  off:     [24,   16],    // выключен
+  on:      [24,   24],    // включён
+  pressed: [36,   28],    // под пальцем
+  force:   [380,  800],   // сила
+  soft:    [0.8,  0.6],   // мягкость
+  glass:   [1,    0],     // стекло
+
+  stretch: [0.15, 0],     // насколько шарик вытягивается на ходу
+  wide:    [1.5,  1],     // во сколько раз он шире, чем выше
+  track:   [64,   52],    // длина дорожки
+  way:     [24,   20],    // сколько он по ней едет
+}
+</script>
+
+<style id="parts">
+/* ДОРОЖКА. Точно такая же, только меньше, лежит внутри шарика */
+.track, .inside {
+  width: var(--width); height: var(--height); border-radius: 99px;
+  background: var(--tint);
+}
+
+/* ШАРИК. Размер и место ему каждый кадр говорит код */
+.ball {
+  position: absolute; left: 0; top: 50%; translate: calc(var(--at) - 50%) -50%;
+  width: var(--w); height: var(--h); border-radius: 99px; overflow: hidden;
+  background: var(--page);
+  box-shadow: 0 0 0 .75px rgb(60 80 80 / calc(.09 * var(--clear))), 0 2px 8px rgb(0 0 0 / .13), 0 6px 18px color-mix(in srgb, var(--color) calc(var(--clear) * 14%), transparent);
+}
+
+/* ТРЕТЬЯ ДЕТАЛЬ, дорожка внутри шарика. Сжата к его середине, поэтому кажется, что смотрите через линзу */
+.inside {
+  position: absolute; left: 50%; top: 50%; translate: 0 -50%;
+  scale: .8; transform-origin: 0 50%; transform: translateX(calc(var(--at) * -1));
+}
+
+/* белая краска. Пока она есть, стекла не видно */
+.ball::before {
+  content: ''; position: absolute; z-index: 1; inset: 0; background: #fff; opacity: calc(1 - var(--clear));
+}
+
+/* край стекла, сверху темнее, снизу светлее */
+.ball::after {
+  content: ''; position: absolute; z-index: 2; inset: 0; border-radius: 99px; opacity: var(--clear);
+  background: rgb(0 0 0 / .03);
+  box-shadow: inset 0 1px 1.5px rgb(0 40 20 / .5), inset 0 -1px 1px rgb(255 255 255 / .6), inset 0 0 .6px 1.8px var(--tint), inset 0 4px 5px rgb(0 40 20 / .08);
+}
+
+/* тумблер и ползунок. --page это цвет страницы под ними */
+.switch, .slider { --page: #fff; position: relative; display: block; border: 0; padding: 0; }
+.switch { --width: 64px; --height: 28px; --color: #34c759; --grey: #dcdce1; --tint: color-mix(in srgb, var(--color) calc(var(--on) * 100%), var(--grey)); flex: none; }
+.slider { --height: 6px; --color: #007aff; --grey: #d9d9de; --tint: rgb(0 40 80 / .04); flex: 1; height: 28px; }
+.slider .track { position: absolute; left: var(--left); top: 50%; translate: 0 -50%; }
+.slider .track, .slider .inside { background: var(--grey); }
+.slider .track::before, .slider .inside::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(var(--at) + 3px); border-radius: 99px; background: var(--color); }
+.slider .inside { scale: .9; }
+
+/* палец. По тумблеру страница листается, по ползунку нет, а нажать можно чуть шире самой дорожки */
+.switch, .slider { cursor: pointer; outline: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.slider { touch-action: none; }
+.switch::after, .slider::after { content: ''; position: absolute; inset: -9px -6px; }
+.switch:focus-visible, .slider:focus-visible { outline: 3px solid #007aff; outline-offset: 5px; border-radius: 99px; }
+
+/* углы чуть квадратнее круга, как у Apple. Старый браузер эту строчку пропустит */
+.track, .inside, .ball, .ball::after { corner-shape: superellipse(1.17); }
+
+/* КАК НА АНДРОИДЕ. Детали те же, только стекла нет, а у выключенного видна обводка */
+.google, .google * { corner-shape: round; }
+.google.switch { --width: 52px; --height: 32px; --color: #295ca5; --grey: #d9dee6; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color) calc(var(--on) * 100%), #6a727e); }
+.google .ball { box-shadow: none; background: color-mix(in srgb, #fff calc(var(--on) * 100%), #5c646f); }
+.google .ball::before, .google .ball::after, .google .inside { display: none; }
+.google.slider { --color: #295ca5; --grey: #d6e3f8; height: 44px; }
+.google.slider .track { height: 16px; background: none; }
+.google.slider .track::before { width: calc(var(--at) - 8px); border-radius: 8px 2px 2px 8px; }
+.google.slider .track::after { content: ''; position: absolute; inset: 0 0 0 calc(var(--at) + 8px); border-radius: 2px 8px 8px 2px; background: var(--grey); }
+.google.slider .ball { width: calc(4px - 2px * var(--press)); height: 44px; background: var(--color); }
+</style>
+
+<style>
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent }
+html, body { overflow-x: clip }
+body { min-height: 100dvh; display: grid; align-content: center; justify-content: center; gap: 56px; padding: 40px 24px; font: 400 17px/1.4 -apple-system, system-ui, Roboto, sans-serif; color: #1d1d1f; background: #fff; -webkit-user-select: none; user-select: none }
+section { width: min(342px, 100vw - 48px); display: grid; gap: 32px }
+h2 { font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 44px; color: #1d1d1f }
+.row svg { flex: none; width: 24px; height: 24px; fill: #86868b; will-change: transform }
+</style>
+
+<section>
+  <h2>Как на айфоне</h2>
+  <label class="row">Звук
+    <button class="switch track">
+      <span class="ball">
+        <span class="inside"></span>
+      </span>
+    </button>
+  </label>
+  <div class="row">
+    <svg viewBox="0 0 24 24"><path d="M4 9.3v5.4c0 .6.4 1 1 1h2.800l4.300 3.600c.6.5 1.500.1 1.500-.7V5.400c0-.8-.9-1.200-1.500-.7L7.800 8.300H5c-.6 0-1 .4-1 1z"/></svg>
+    <div class="slider" data-value="55" aria-label="Громкость">
+      <div class="track">
+        <span class="ball">
+          <span class="inside"></span>
+        </span>
+      </div>
+    </div>
+    <svg viewBox="0 0 24 24"><path d="M2 9.3v5.4c0 .6.4 1 1 1h2.800l4.300 3.600c.6.5 1.500.1 1.500-.7V5.400c0-.8-.9-1.200-1.500-.7L5.800 8.300H3c-.6 0-1 .4-1 1zM15.200 8.700a1 1 0 0 0-.3 1.400 3.600 3.600 0 0 1 0 3.800 1 1 0 1 0 1.700 1.100 5.600 5.600 0 0 0 0-6 1 1 0 0 0-1.400-.3zM18.300 5.900a1 1 0 0 0-.2 1.400 7.900 7.900 0 0 1 0 9.400 1 1 0 1 0 1.600 1.200 9.900 9.900 0 0 0 0-11.800 1 1 0 0 0-1.400-.2z"/></svg>
+  </div>
+</section>
+
+<section>
+  <h2>Как на андроиде</h2>
+  <label class="row">Звук
+    <button class="switch track google">
+      <span class="ball"></span>
+    </button>
+  </label>
+  <div class="row">
+    <div class="slider google" data-value="55" aria-label="Громкость">
+      <div class="track">
+        <span class="ball"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script id="core">
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const rubber = (d, max) => max * d / (Math.abs(d) + max * 1.4)      // чем дальше тянете за край, тем туже
+
+/* ПРУЖИНА. x где шарик сейчас, to куда ему надо */
+function spring(x, force, soft) {
+  const s = { x, to: x, speed: 0 }
+  s.tune = (force, soft) => { s.force = force; s.brake = 2 * soft * Math.sqrt(force) }
+  s.tune(force, soft)
+  s.step = dt => {
+    let { x, to, speed, force, brake } = s
+    // тянет к месту
+    speed += (to - x) * force * dt
+    // двигает
+    x += speed * dt
+    // тормозит
+    speed -= speed * brake * dt
+    s.x = x; s.speed = speed
+  }
+  return s
+}
+
+/* ШАРИК. У тумблера и у ползунка он один и тот же */
+function makeBall(el, x, { off, on, pressed, force, soft, glass, stretch, wide }) {
+  const go    = spring(x, force, soft)                      // где он: 0 в начале дорожки, 1 в конце
+  const size  = spring(x > .5 ? on : off, 700, soft)        // какого он размера
+  const clear = spring(0, 500, 1)                           // 0 белый, 1 прозрачный
+  const wave  = spring(0, 330, .34)                         // насколько вытянут
+  const b = { el, go, size, clear, wave, all: [go, size, clear, wave], held: false, start: 0, way: 0, vars: {} }
+
+  // палец только коснулся, щелчка ещё не было, а шарик уже растёт
+  el.onpointerdown = () => {
+    size.to = pressed
+    clear.to = glass
+  }
+
+  b.step = dt => {
+    if (!b.held && Math.abs(go.to - go.x) < .3) {           // палец убрали, и шарик почти доехал
+      size.to = go.to > .5 ? on : off
+      clear.to = 0
+    }
+    wave.to = stretch * Math.min(1.2, Math.abs(go.speed) * b.way / 230)
+    for (const s of b.all) s.step(dt)
+  }
+
+  b.paint = () => {
+    const e = wave.x
+    // чем быстрее, тем длиннее
+    const w = size.x * wide * (1 + e)
+    const h = size.x / (1 + e)
+    const v = { '--w': w + 'px', '--h': h + 'px', '--at': b.start + go.x * b.way + 'px', '--on': clamp(go.x), '--clear': clamp(clear.x), '--press': clamp((size.x - on) / (pressed - on)), ...b.vars }
+    for (const k in v) el.style.setProperty(k, v[k])
+  }
+  return b
+}
+
+/* ТУМБЛЕР */
+function makeSwitch(el, n) {
+  let checked = !('off' in el.dataset), finger = null
+  const b = makeBall(el, checked ? 1 : 0, n)
+  b.way = n.way; b.start = (n.track - n.way) / 2
+  const settle = v => { const was = checked; checked = v; b.go.to = v ? 1 : 0; if (v !== was) b.change?.(v) }
+  const free = () => { b.held = false; finger = null; b.go.tune(n.force, n.soft) }
+
+  b.down = x => { b.held = true; finger = { x, from: b.go.x, moved: false } }
+  b.move = x => {
+    const d = x - finger.x
+    if (!finger.moved && Math.abs(d) > 3) { finger.moved = true; b.go.tune(2400, 1) }       // за пальцем едет плотно
+    if (!finger.moved) return
+    const v = finger.from + d / b.way
+    b.go.to = clamp(v) + rubber(v - clamp(v), .16)
+  }
+  b.up = () => { const to = finger.moved ? b.go.x > .5 : !checked; free(); settle(to) }      // тащили, встанет куда ближе. Просто нажали, переключится
+  b.cancel = () => { free(); settle(checked) }                                              // палец ушёл листать страницу
+  b.flip = () => { el.onpointerdown(); settle(!checked) }
+  b.on = () => checked
+  return b
+}
+
+/* ПОЛЗУНОК. Тот же шарик, просто дорожка длинная */
+function makeSlider(el, n, length) {
+  let value = el.dataset.value / 100, finger = null
+  const b = makeBall(el, value, n), edge = spring(0, 300, .62)                              // насколько оттянут край
+  b.go.tune(900, 1); b.start = 3; b.all.push(edge); b.edge = edge
+  b.fit = w => { length = w; b.way = w - 6 }
+  b.fit(length)
+  b.set = v => { const was = value; value = v; b.go.to = v; if (v !== was) b.change?.(v) }
+
+  b.down = x => {
+    b.held = true
+    if (Math.abs(x - b.start - b.go.x * b.way) > 34) b.set(clamp((x - b.start) / b.way))      // нажали мимо шарика, он приедет сам
+    finger = { x, from: b.go.to }; b.go.tune(5000, 1)
+  }
+  b.move = x => {
+    const v = finger.from + (x - finger.x) / b.way
+    b.set(clamp(v)); edge.to = rubber((v - clamp(v)) * b.way, 14)
+  }
+  b.up = b.cancel = () => { b.held = false; finger = null; edge.to = 0; b.go.tune(900, 1) }
+
+  // на краю дорожка тянется, как резинка, и становится тоньше
+  const paint = b.paint
+  b.paint = () => {
+    const o = n.glass ? edge.x : 0, left = Math.min(o, o * .3), right = Math.max(o, o * .3)
+    b.vars = { '--left': left + 'px', '--width': length + right - left + 'px', '--at': b.start + b.go.x * b.way + o - left + 'px' }
+    if (n.glass) b.vars['--height'] = 6 - Math.abs(o) / 7 + 'px'
+    paint()
+  }
+  return b
+}
+</script>
+
+<script>
+/* Оживляем всё, что есть на странице */
+const live = new Set(), calm = matchMedia('(prefers-reduced-motion: reduce)')
+let last = 0
+
+for (const el of document.querySelectorAll('.switch, .slider')) {
+  const long = el.matches('.slider'), look = el.matches('.google') ? 1 : 0
+  const n = Object.fromEntries(Object.entries(NUMBERS).map(([k, v]) => [k, v[look]]))        // свой столбик чисел
+  const b = long ? makeSlider(el, n, el.clientWidth) : makeSwitch(el, n)
+  const at = e => e.clientX - el.getBoundingClientRect().left
+  const wake = () => { if (!live.size) { last = performance.now(); requestAnimationFrame(tick) } live.add(b) }
+  const on = (name, f) => el.addEventListener(name, e => { if (f(e) !== false) wake() })
+
+  on('pointerdown', e => { if (e.button) { b.held = false; return false } el.setPointerCapture(e.pointerId); b.down(at(e)) })
+  on('pointermove', e => b.held && b.move(at(e)))
+  let touched = -1e9
+  on('pointerup', () => { if (b.held) { b.up(); touched = performance.now() } })
+  on('pointercancel', () => b.held && b.cancel())
+
+  // то же самое с клавиатуры и для тех, кто не видит экран
+  if (long) {
+    const tell = v => el.setAttribute('aria-valuenow', Math.round(v * 100)), icons = [el.previousElementSibling, el.nextElementSibling], paint = b.paint
+    el.setAttribute('role', 'slider'); el.tabIndex = 0; tell(b.go.x)
+    b.change = v => { tell(v); el.dispatchEvent(new Event('input', { bubbles: true })) }
+    // на краю значок громкости отодвигается и растёт
+    b.paint = () => { paint(); icons.forEach((s, i) => { const d = Math.max(0, (i ? 1 : -1) * b.edge.x); if (s?.matches('svg')) s.style.transform = `translateX(${(i ? 1 : -1) * d}px) scale(${1 + d / 60})` }) }
+    on('keydown', e => { const d = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key]; if (!d) return false; e.preventDefault(); b.set(clamp(b.go.to + d / 100)) })
+    addEventListener('resize', () => { b.fit(el.clientWidth); b.paint() })
+  } else {
+    el.type = 'button'; el.setAttribute('role', 'switch'); el.setAttribute('aria-checked', b.on())
+    b.change = v => { el.setAttribute('aria-checked', v); navigator.vibrate?.(9); el.dispatchEvent(new Event('change', { bubbles: true })) }
+    on('click', e => { e.preventDefault(); if (performance.now() - touched < 400) return false; b.flip() })      // пробел, Enter и нажатие на подпись. Щелчок после касания уже посчитан
+  }
+  b.paint()
+}
+
+function tick(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now
+  for (const b of live) {
+    for (let i = 0; i < 4; i++) b.step(dt / 4)                                              // четыре маленьких шага, чтобы пружина не дрожала
+    if (calm.matches && !b.held) for (const s of b.all) { s.x = s.to; s.speed = 0 }
+    if (!b.held && b.all.every(s => Math.abs(s.to - s.x) + Math.abs(s.speed) / 60 < .002)) { for (const s of b.all) { s.x = s.to; s.speed = 0 } live.delete(b) }
+    b.paint()
+  }
+  if (live.size) requestAnimationFrame(tick)
+}
+</script>
+</html>
